@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Omo.Edge — Betting Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,400&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #06060f; --surface: #0d0d1c; --surface2: #111122;
+    --border: #1c1c35; --border2: #252545;
+    --text: #e2e2f0; --muted: #44445a; --muted2: #666680;
+    --green: #00ff88; --green-dim: #00ff8822; --green-border: #00ff8844;
+    --red: #ff4466; --red-dim: #ff446622;
+    --yellow: #ffd166; --yellow-dim: #ffd16622; --blue: #66aaff;
+  }
+  html, body { height: 100%; background: var(--bg); color: var(--text); font-family: 'DM Mono', monospace; font-size: 13px; }
+  .app { display: flex; flex-direction: column; min-height: 100vh; }
+
+  header {
+    display: flex; align-items: flex-end; justify-content: space-between;
+    padding: 20px 28px 0; border-bottom: 1px solid var(--border);
+    flex-wrap: wrap; gap: 12px;
+  }
+  .logo { font-family: 'Syne', sans-serif; font-size: 24px; font-weight: 800; letter-spacing: -0.02em; color: #fff; }
+  .logo span { color: var(--green); }
+  .logo-sub { font-size: 10px; letter-spacing: 0.15em; color: var(--muted); margin-top: 2px; text-transform: uppercase; }
+  .sync-status { font-size: 11px; letter-spacing: 0.06em; display: flex; align-items: center; gap: 6px; }
+  .sync-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+  .sync-dot.green { background: var(--green); box-shadow: 0 0 6px var(--green); }
+  .sync-dot.yellow { background: var(--yellow); }
+  .sync-dot.red { background: var(--red); }
+
+  nav { display: flex; }
+  nav button {
+    padding: 10px 20px; background: none; border: none;
+    border-bottom: 2px solid transparent; color: var(--muted);
+    cursor: pointer; font-size: 11px; letter-spacing: 0.1em;
+    text-transform: uppercase; font-family: inherit; transition: color 0.15s, border-color 0.15s;
+  }
+  nav button.active { color: var(--green); border-bottom-color: var(--green); }
+  nav button:hover:not(.active) { color: var(--text); }
+
+  main { padding: 28px; flex: 1; max-width: 960px; width: 100%; margin: 0 auto; }
+
+  .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 24px; }
+  .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 16px; transition: border-color 0.15s; }
+  .stat-card:hover { border-color: var(--border2); }
+  .stat-label { font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+  .stat-val { font-size: 26px; font-weight: 500; font-family: 'Syne', sans-serif; }
+  .stat-val.green { color: var(--green); } .stat-val.red { color: var(--red); } .stat-val.yellow { color: var(--yellow); }
+
+  .bankroll-bar {
+    display: flex; align-items: center; gap: 14px; margin-bottom: 22px;
+    padding: 14px 18px; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; flex-wrap: wrap;
+  }
+  .bankroll-label { font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+  .bankroll-val { font-family: 'Syne', sans-serif; font-size: 28px; font-weight: 800; color: var(--green); }
+  .ml-auto { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+
+  .btn {
+    padding: 8px 16px; border-radius: 6px; cursor: pointer;
+    font-size: 12px; font-family: inherit; font-weight: 500;
+    letter-spacing: 0.05em; transition: all 0.15s; border: 1px solid var(--border);
+    background: transparent; color: var(--muted2);
+  }
+  .btn:hover { color: var(--text); border-color: var(--border2); }
+  .btn.primary { background: var(--green); color: #000; font-weight: 700; border-color: var(--green); }
+  .btn.primary:hover { background: #00dd77; border-color: #00dd77; }
+  .btn.danger { color: var(--red); border-color: #ff446633; }
+  .btn.danger:hover { background: var(--red-dim); }
+  .btn.sm { padding: 5px 12px; font-size: 11px; }
+  .btn.xs { padding: 3px 8px; font-size: 10px; letter-spacing: 0.06em; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  input, select, textarea {
+    width: 100%; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 6px; padding: 8px 10px; color: var(--text);
+    font-size: 13px; font-family: inherit; outline: none; transition: border-color 0.15s;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--green); }
+  select option { background: var(--surface); }
+  textarea { resize: vertical; min-height: 64px; }
+  input[type="number"] { -moz-appearance: textfield; }
+  input[type="number"]::-webkit-outer-spin-button,
+  input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; }
+  label.field-label { display: block; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-bottom: 5px; }
+
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .form-group { display: flex; flex-direction: column; gap: 12px; }
+
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.88);
+    display: flex; align-items: flex-start; justify-content: center;
+    z-index: 100; overflow-y: auto; padding: 28px 16px;
+  }
+  .modal-box {
+    background: var(--surface); border: 1px solid var(--border2);
+    border-radius: 12px; padding: 26px; width: 100%; max-width: 560px;
+    box-shadow: 0 32px 80px rgba(0,0,0,0.6);
+  }
+  .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 22px; }
+  .modal-title { font-family: 'Syne', sans-serif; font-size: 17px; font-weight: 700; }
+
+  .bet-row { border-radius: 8px; padding: 14px 16px; margin-bottom: 8px; transition: border-color 0.15s; }
+  .bet-row.Pending { background: #0d0d1c; border: 1px solid #1c1c35; }
+  .bet-row.Won     { background: #0a1f12; border: 1px solid #1a5530; }
+  .bet-row.Lost    { background: #1a0a0d; border: 1px solid #551a22; }
+  .bet-row.Push    { background: #1a1a0a; border: 1px solid #55551a; }
+  .bet-row.Void    { background: #111111; border: 1px solid #333333; }
+
+  .bet-main { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .bet-desc { flex: 1; min-width: 120px; }
+  .bet-desc strong { font-weight: 600; display: block; margin-bottom: 2px; }
+  .bet-desc small { color: var(--muted); font-size: 11px; }
+  .bet-odds { text-align: right; min-width: 90px; }
+  .bet-odds .odds-val { font-family: 'Syne', sans-serif; font-size: 16px; font-weight: 700; }
+  .bet-odds small { color: var(--muted); font-size: 11px; }
+  .bet-payout { text-align: right; min-width: 80px; }
+  .bet-payout .win-val { color: var(--green); font-weight: 600; }
+
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 10px; letter-spacing: 0.08em; font-weight: 600; border: 1px solid; }
+  .badge.Pending { background: #1c1c3533; color: #8888cc; border-color: #3333aa44; }
+  .badge.Won     { background: #1a553022; color: #4cde82; border-color: #1a6b3566; }
+  .badge.Lost    { background: #55221a22; color: #ff4466; border-color: #6b1a2266; }
+  .badge.Push    { background: #55551a22; color: #ffd166; border-color: #6b6b1a66; }
+  .badge.Void    { background: #22222222; color: #888888; border-color: #44444466; }
+
+  .bet-expanded { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+  .bet-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+  .bet-notes { color: var(--muted2); font-size: 12px; font-style: italic; margin-bottom: 8px; }
+  .bet-legs { margin-bottom: 10px; }
+  .bet-leg { color: var(--muted2); font-size: 12px; margin-bottom: 3px; }
+  .bet-leg span { color: var(--green); }
+
+  .status-btn.Won  { color: #4cde82; border-color: #1a6b3566; }
+  .status-btn.Lost { color: #ff4466; border-color: #6b1a2266; }
+  .status-btn.Push { color: #ffd166; border-color: #6b6b1a66; }
+  .status-btn.Void { color: #888888; border-color: #44444466; }
+  .status-btn.active-Won  { background: #1a553033; }
+  .status-btn.active-Lost { background: #55221a33; }
+  .status-btn.active-Push { background: #55551a33; }
+  .status-btn.active-Void { background: #22222233; }
+
+  .payout-preview {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 6px;
+    padding: 10px 14px; font-size: 12px; color: var(--muted2); display: flex; gap: 16px; flex-wrap: wrap;
+  }
+  .payout-preview strong { color: var(--green); }
+
+  .filter-bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+  .filter-bar select { width: auto; font-size: 12px; padding: 6px 10px; }
+  .filter-count { color: var(--muted); font-size: 11px; letter-spacing: 0.06em; }
+
+  .analytics-section { margin-bottom: 28px; }
+  .section-title { font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); margin-bottom: 12px; }
+  .breakdown-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 14px; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 6px; margin-bottom: 6px;
+  }
+  .breakdown-row:hover { border-color: var(--border2); }
+  .breakdown-name { font-weight: 500; }
+  .breakdown-count { color: var(--muted); font-size: 12px; }
+  .breakdown-profit { font-weight: 700; font-family: 'Syne', sans-serif; }
+
+  .leg-row { display: grid; grid-template-columns: 1fr 88px 30px; gap: 8px; margin-bottom: 6px; align-items: center; }
+  .leg-row input { font-size: 12px; }
+  .parlay-odds-calc { color: var(--green); font-size: 12px; margin: 4px 0 10px; }
+
+  .empty { text-align: center; padding: 56px 24px; color: var(--muted); }
+  .empty-icon { font-size: 36px; margin-bottom: 14px; opacity: 0.4; }
+  .empty p { margin-bottom: 18px; }
+
+  .toast {
+    position: fixed; bottom: 24px; right: 24px;
+    padding: 10px 18px; border-radius: 8px; font-size: 13px; z-index: 200;
+    animation: fadein 0.2s ease;
+  }
+  .toast.success { background: #0a1f12; border: 1px solid #1a5530; color: var(--green); }
+  .toast.error   { background: #1a0a0d; border: 1px solid #551a22; color: var(--red); }
+  .toast.info    { background: #0d0d1c; border: 1px solid #3333aa; color: var(--blue); }
+  @keyframes fadein { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* SETUP SCREEN */
+  .setup-screen {
+    position: fixed; inset: 0; background: var(--bg); z-index: 200;
+    display: flex; align-items: center; justify-content: center; padding: 24px;
+  }
+  .setup-box {
+    background: var(--surface); border: 1px solid var(--border2);
+    border-radius: 12px; padding: 32px; width: 100%; max-width: 520px;
+  }
+  .setup-title { font-family: 'Syne', sans-serif; font-size: 22px; font-weight: 800; margin-bottom: 6px; }
+  .setup-title span { color: var(--green); }
+  .setup-sub { color: var(--muted2); font-size: 12px; margin-bottom: 24px; line-height: 1.6; }
+  .setup-step { margin-bottom: 18px; }
+  .setup-step-num { color: var(--green); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 6px; }
+
+  .loading-overlay {
+    position: fixed; inset: 0; background: rgba(6,6,15,0.85);
+    display: flex; align-items: center; justify-content: center; z-index: 150;
+  }
+  .loading-box { text-align: center; color: var(--muted2); }
+  .spinner {
+    width: 32px; height: 32px; border: 2px solid var(--border2);
+    border-top-color: var(--green); border-radius: 50%;
+    animation: spin 0.8s linear infinite; margin: 0 auto 14px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .row-btns { display: flex; gap: 4px; }
+
+  @media (max-width: 600px) {
+    header { padding: 16px 16px 0; }
+    main { padding: 16px; }
+    .form-grid { grid-template-columns: 1fr; }
+    .stat-grid { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div>
+      <div class="logo">OMO<span>.EDGE</span></div>
+      <div class="logo-sub">Betting Intelligence System</div>
+    </div>
+    <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
+      <div class="sync-status">
+        <div class="sync-dot" id="sync-dot"></div>
+        <span id="sync-label" style="color:var(--muted);">—</span>
+      </div>
+      <button class="btn sm" onclick="showSettings()">⚙ Settings</button>
+    </div>
+    <nav>
+      <button class="active" data-view="dashboard" onclick="switchView('dashboard',this)">Dashboard</button>
+      <button data-view="bets" onclick="switchView('bets',this)">Bets</button>
+      <button data-view="analytics" onclick="switchView('analytics',this)">Analytics</button>
+    </nav>
+  </header>
+
+  <main>
+    <div id="view-dashboard">
+      <div class="bankroll-bar">
+        <div>
+          <div class="bankroll-label">Bankroll</div>
+          <div class="bankroll-val" id="bankroll-display">$0.00</div>
+        </div>
+        <input type="number" id="bankroll-input" placeholder="Enter amount" style="width:150px;display:none;" />
+        <button class="btn sm" id="bankroll-edit-btn" onclick="toggleBankrollEdit()">Edit</button>
+        <button class="btn sm primary" id="bankroll-save-btn" onclick="saveBankroll()" style="display:none;">Save</button>
+        <div class="ml-auto">
+          <button class="btn sm" onclick="loadFromSheets()" title="Refresh from Google Sheets">↻ Sync</button>
+          <button class="btn primary" onclick="openForm()">+ New Bet</button>
+        </div>
+      </div>
+      <div class="stat-grid" id="stat-grid"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <div class="section-title" style="margin:0;">Recent Bets</div>
+        <button class="btn sm" onclick="switchView('bets',document.querySelector('[data-view=bets]'))">View All →</button>
+      </div>
+      <div id="recent-bets"></div>
+    </div>
+
+    <div id="view-bets" style="display:none;">
+      <div class="filter-bar">
+        <select onchange="applyFilters()" id="filter-sport"><option value="">All Sports</option></select>
+        <select onchange="applyFilters()" id="filter-type">
+          <option value="">All Types</option>
+          <option>Straight</option><option>Parlay</option><option>Prop</option><option>Future</option>
+        </select>
+        <select onchange="applyFilters()" id="filter-status">
+          <option value="">All Status</option>
+          <option>Pending</option><option>Won</option><option>Lost</option><option>Push</option><option>Void</option>
+        </select>
+        <span class="filter-count" id="filter-count"></span>
+        <div style="margin-left:auto;display:flex;gap:8px;">
+          <button class="btn sm" onclick="loadFromSheets()">↻ Sync</button>
+          <button class="btn primary" onclick="openForm()">+ New Bet</button>
+        </div>
+      </div>
+      <div id="all-bets"></div>
+    </div>
+
+    <div id="view-analytics" style="display:none;">
+      <div class="stat-grid" id="analytics-stats"></div>
+      <div class="analytics-section">
+        <div class="section-title">By Bet Type</div>
+        <div id="type-breakdown"></div>
+      </div>
+      <div class="analytics-section">
+        <div class="section-title">By Sport</div>
+        <div id="sport-breakdown"></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- FORM MODAL -->
+<div class="modal-overlay" id="modal" style="display:none;" onclick="if(event.target===this)closeForm()">
+  <div class="modal-box">
+    <div class="modal-header">
+      <div class="modal-title" id="modal-title">New Bet</div>
+      <button class="btn sm" onclick="closeForm()">✕</button>
+    </div>
+    <div class="form-group" id="modal-form"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:18px;">
+      <button class="btn" onclick="closeForm()">Cancel</button>
+      <button class="btn primary" onclick="submitForm()" id="submit-btn">Add Bet</button>
+    </div>
+  </div>
+</div>
+
+<!-- SETTINGS MODAL -->
+<div class="modal-overlay" id="settings-modal" style="display:none;" onclick="if(event.target===this)closeSettings()">
+  <div class="modal-box">
+    <div class="modal-header">
+      <div class="modal-title">Settings</div>
+      <button class="btn sm" onclick="closeSettings()">✕</button>
+    </div>
+    <div class="form-group">
+      <div>
+        <label class="field-label">Google Apps Script Web App URL</label>
+        <input id="settings-url" placeholder="https://script.google.com/macros/s/..." />
+        <div style="color:var(--muted);font-size:11px;margin-top:6px;">Paste your deployed Web App URL here. Get it from Apps Script → Deploy → Manage Deployments.</div>
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button class="btn" onclick="closeSettings()">Cancel</button>
+        <button class="btn primary" onclick="saveSettings()">Save & Connect</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SETUP SCREEN -->
+<div class="setup-screen" id="setup-screen" style="display:none;">
+  <div class="setup-box">
+    <div class="setup-title">OMO<span>.EDGE</span></div>
+    <div class="setup-sub">Connect your Google Sheet to sync bets across all your devices. This is a one-time setup.</div>
+    <div class="setup-step">
+      <div class="setup-step-num">Step 1</div>
+      <div style="color:var(--muted2);font-size:12px;margin-bottom:8px;">Open your Google Sheet → Extensions → Apps Script → paste the script → Deploy as Web App → copy the URL.</div>
+    </div>
+    <div class="setup-step">
+      <div class="setup-step-num">Step 2 — Paste your Web App URL below</div>
+      <input id="setup-url" placeholder="https://script.google.com/macros/s/..." style="margin-top:6px;" />
+    </div>
+    <button class="btn primary" style="width:100%;margin-top:8px;" onclick="connectSheet()">Connect & Start</button>
+  </div>
+</div>
+
+<!-- LOADING -->
+<div class="loading-overlay" id="loading" style="display:none;">
+  <div class="loading-box">
+    <div class="spinner"></div>
+    <div id="loading-msg">Syncing with Google Sheets...</div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast success" id="toast" style="display:none;"></div>
+
+<script>
+const SPORTS = ["MLB","NBA","NFL","NHL","NCAAF","NCAAB","Soccer","Tennis","Boxing/MMA","Other"];
+const BET_TYPES = ["Straight","Parlay","Prop","Future"];
+const STATUSES = ["Pending","Won","Lost","Push","Void"];
+
+let bets = [];
+let bankroll = 0;
+let editingId = null;
+let currentLegs = [];
+let formState = {};
+let scriptUrl = localStorage.getItem('omo_script_url') || '';
+
+// ─── INIT ───────────────────────────────────────────────
+window.addEventListener('load', async () => {
+  if (!scriptUrl) {
+    document.getElementById('setup-screen').style.display = '';
+  } else {
+    await loadFromSheets();
+  }
+});
+
+async function connectSheet() {
+  const url = document.getElementById('setup-url').value.trim();
+  if (!url.startsWith('https://script.google.com')) {
+    showToast('Invalid URL — must be a Google Apps Script URL', 'error'); return;
+  }
+  scriptUrl = url;
+  localStorage.setItem('omo_script_url', url);
+  document.getElementById('setup-screen').style.display = 'none';
+  await loadFromSheets();
+}
+
+// ─── SHEETS API ─────────────────────────────────────────
+async function sheetsGet(action) {
+  const url = `${scriptUrl}?action=${action}`;
+  const res = await fetch(url);
+  return res.json();
+}
+
+async function sheetsPost(body) {
+  const res = await fetch(scriptUrl, {
+    method: 'POST',
+    body: JSON.stringify(body)
+  });
+  return res.json();
+}
+
+async function loadFromSheets() {
+  setSyncStatus('syncing');
+  showLoading('Syncing with Google Sheets...');
+  try {
+    const [betsRes, bankrollRes] = await Promise.all([
+      sheetsGet('getAll'),
+      sheetsGet('getBankroll')
+    ]);
+
+    if (betsRes.error) throw new Error(betsRes.error);
+
+    bets = (betsRes.bets || []).map(b => ({
+      id: b.ID, date: b.Date, sport: b.Sport,
+      betType: b.BetType, description: b.Description,
+      odds: b.Odds, stake: b.Stake, status: b.Status,
+      notes: b.Notes, legs: b.Legs || [], createdAt: b.CreatedAt
+    })).sort((a,b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+    bankroll = parseFloat(bankrollRes.bankroll) || 0;
+    setSyncStatus('connected');
+    hideLoading();
+    render();
+    showToast('Synced ✓');
+  } catch (err) {
+    setSyncStatus('error');
+    hideLoading();
+    showToast('Sync failed — check your URL in Settings', 'error');
+    // Fall back to local cache
+    const cached = localStorage.getItem('omo_bets_cache');
+    if (cached) { bets = JSON.parse(cached); render(); }
+  }
+}
+
+async function pushBet(bet) {
+  setSyncStatus('syncing');
+  try {
+    await sheetsPost({ action: 'upsert', bet });
+    // Update local cache
+    localStorage.setItem('omo_bets_cache', JSON.stringify(bets));
+    setSyncStatus('connected');
+  } catch (err) {
+    setSyncStatus('error');
+    showToast('Save failed — check connection', 'error');
+  }
+}
+
+async function removeBetFromSheets(id) {
+  setSyncStatus('syncing');
+  try {
+    await sheetsPost({ action: 'delete', id });
+    localStorage.setItem('omo_bets_cache', JSON.stringify(bets));
+    setSyncStatus('connected');
+  } catch (err) {
+    setSyncStatus('error');
+    showToast('Delete failed — check connection', 'error');
+  }
+}
+
+async function saveBankroll() {
+  const val = parseFloat(document.getElementById('bankroll-input').value) || 0;
+  bankroll = val;
+  toggleBankrollEdit(false);
+  render();
+  try {
+    await sheetsPost({ action: 'setBankroll', value: val });
+    showToast('Bankroll saved');
+  } catch {}
+}
+
+// ─── SYNC STATUS ────────────────────────────────────────
+function setSyncStatus(state) {
+  const dot = document.getElementById('sync-dot');
+  const label = document.getElementById('sync-label');
+  dot.className = 'sync-dot';
+  if (state === 'connected') { dot.classList.add('green'); label.textContent = 'Synced'; label.style.color = 'var(--green)'; }
+  else if (state === 'syncing') { dot.classList.add('yellow'); label.textContent = 'Syncing...'; label.style.color = 'var(--yellow)'; }
+  else if (state === 'error') { dot.classList.add('red'); label.textContent = 'Offline'; label.style.color = 'var(--red)'; }
+}
+
+function showLoading(msg) { document.getElementById('loading-msg').textContent = msg; document.getElementById('loading').style.display = ''; }
+function hideLoading() { document.getElementById('loading').style.display = 'none'; }
+
+// ─── SETTINGS ───────────────────────────────────────────
+function showSettings() {
+  document.getElementById('settings-url').value = scriptUrl;
+  document.getElementById('settings-modal').style.display = '';
+}
+function closeSettings() { document.getElementById('settings-modal').style.display = 'none'; }
+async function saveSettings() {
+  const url = document.getElementById('settings-url').value.trim();
+  if (!url) { showToast('Enter a URL', 'error'); return; }
+  scriptUrl = url;
+  localStorage.setItem('omo_script_url', url);
+  closeSettings();
+  await loadFromSheets();
+}
+
+// ─── BANKROLL ────────────────────────────────────────────
+function toggleBankrollEdit(force) {
+  const editing = force !== undefined ? force : document.getElementById('bankroll-input').style.display === 'none';
+  document.getElementById('bankroll-input').style.display = editing ? '' : 'none';
+  document.getElementById('bankroll-save-btn').style.display = editing ? '' : 'none';
+  document.getElementById('bankroll-edit-btn').style.display = editing ? 'none' : '';
+  if (editing) document.getElementById('bankroll-input').value = bankroll || '';
+}
+
+// ─── STATS ───────────────────────────────────────────────
+function calcPayout(stake, odds) {
+  const s = parseFloat(stake), o = parseFloat(odds);
+  if (isNaN(s) || isNaN(o)) return 0;
+  return o > 0 ? s * (o / 100) : s * (100 / Math.abs(o));
+}
+function fmtOdds(o) { const n = parseFloat(o); if (isNaN(n)) return o || '—'; return n > 0 ? '+' + n : '' + n; }
+function fmtMoney(n) { return '$' + Math.abs(n).toFixed(2); }
+
+function getStats() {
+  const settled = bets.filter(b => ['Won','Lost','Push','Void'].includes(b.status));
+  const won = bets.filter(b => b.status === 'Won');
+  const lost = bets.filter(b => b.status === 'Lost');
+  const pending = bets.filter(b => b.status === 'Pending');
+  const totalStaked = settled.filter(b => b.status !== 'Void').reduce((s,b) => s + (parseFloat(b.stake)||0), 0);
+  const totalWon = won.reduce((s,b) => s + calcPayout(b.stake, b.odds), 0);
+  const totalLost = lost.reduce((s,b) => s + (parseFloat(b.stake)||0), 0);
+  const profit = totalWon - totalLost;
+  const roi = totalStaked > 0 ? (profit / totalStaked * 100) : 0;
+  const deciders = settled.filter(b => b.status !== 'Void' && b.status !== 'Push');
+  const winRate = deciders.length > 0 ? (won.length / deciders.length * 100) : 0;
+  const exposure = pending.reduce((s,b) => s + (parseFloat(b.stake)||0), 0);
+  return { won: won.length, lost: lost.length, pending: pending.length, profit, roi, winRate, exposure, totalStaked };
+}
+
+// ─── RENDER ──────────────────────────────────────────────
+function switchView(view, btn) {
+  ['dashboard','bets','analytics'].forEach(v => {
+    document.getElementById('view-' + v).style.display = v === view ? '' : 'none';
+  });
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  render();
+}
+
+function render() {
+  const s = getStats();
+  document.getElementById('bankroll-display').textContent = fmtMoney(bankroll);
+
+  const sg = document.getElementById('stat-grid');
+  if (sg) sg.innerHTML = `
+    <div class="stat-card"><div class="stat-label">Total Bets</div><div class="stat-val">${bets.length}</div></div>
+    <div class="stat-card"><div class="stat-label">Net P&amp;L</div><div class="stat-val ${s.profit >= 0 ? 'green' : 'red'}">${s.profit >= 0 ? '+' : '-'}${fmtMoney(s.profit)}</div></div>
+    <div class="stat-card"><div class="stat-label">Win Rate</div><div class="stat-val ${s.winRate >= 55 ? 'green' : s.winRate >= 45 ? 'yellow' : 'red'}">${s.winRate.toFixed(1)}%</div></div>
+    <div class="stat-card"><div class="stat-label">ROI</div><div class="stat-val ${s.roi >= 0 ? 'green' : 'red'}">${s.roi >= 0 ? '+' : ''}${s.roi.toFixed(1)}%</div></div>
+    <div class="stat-card"><div class="stat-label">Won / Lost</div><div class="stat-val"><span style="color:var(--green)">${s.won}</span><span style="color:var(--muted)"> / </span><span style="color:var(--red)">${s.lost}</span></div></div>
+    <div class="stat-card"><div class="stat-label">Exposure</div><div class="stat-val yellow">${fmtMoney(s.exposure)}</div></div>
+  `;
+
+  const rb = document.getElementById('recent-bets');
+  if (rb) {
+    const recent = bets.slice(0, 5);
+    rb.innerHTML = recent.length ? recent.map(b => betRowHTML(b)).join('') : emptyHTML();
+  }
+
+  renderBetsList();
+  renderAnalytics();
+
+  const sf = document.getElementById('filter-sport');
+  if (sf) {
+    const sports = [...new Set(bets.map(b => b.sport).filter(Boolean))];
+    sf.innerHTML = '<option value="">All Sports</option>' + sports.map(s => `<option>${s}</option>`).join('');
+  }
+}
+
+function getFiltered() {
+  const sport = document.getElementById('filter-sport')?.value || '';
+  const type = document.getElementById('filter-type')?.value || '';
+  const status = document.getElementById('filter-status')?.value || '';
+  return bets.filter(b => {
+    if (sport && b.sport !== sport) return false;
+    if (type && b.betType !== type) return false;
+    if (status && b.status !== status) return false;
+    return true;
+  });
+}
+
+function applyFilters() { renderBetsList(); }
+
+function renderBetsList() {
+  const el = document.getElementById('all-bets');
+  if (!el) return;
+  const filtered = getFiltered();
+  const fc = document.getElementById('filter-count');
+  if (fc) fc.textContent = filtered.length + ' bets';
+  el.innerHTML = filtered.length ? filtered.map(b => betRowHTML(b)).join('') : emptyHTML();
+}
+
+function renderAnalytics() {
+  const s = getStats();
+  const as = document.getElementById('analytics-stats');
+  if (as) as.innerHTML = `
+    <div class="stat-card"><div class="stat-label">Total Wagered</div><div class="stat-val">${fmtMoney(s.totalStaked)}</div></div>
+    <div class="stat-card"><div class="stat-label">Avg Stake</div><div class="stat-val">${(s.totalStaked > 0 && (s.won + s.lost) > 0) ? fmtMoney(s.totalStaked / (s.won + s.lost)) : '$0.00'}</div></div>
+    <div class="stat-card"><div class="stat-label">Pending</div><div class="stat-val yellow">${s.pending}</div></div>
+  `;
+
+  const tb = document.getElementById('type-breakdown');
+  if (tb) tb.innerHTML = BET_TYPES.map(type => {
+    const tb2 = bets.filter(b => b.betType === type);
+    const w = tb2.filter(b => b.status === 'Won');
+    const l = tb2.filter(b => b.status === 'Lost');
+    const p = w.reduce((s,b) => s + calcPayout(b.stake, b.odds), 0) - l.reduce((s,b) => s + (parseFloat(b.stake)||0), 0);
+    return `<div class="breakdown-row">
+      <div class="breakdown-name">${type}</div>
+      <div class="breakdown-count">${tb2.length} bets</div>
+      <div class="breakdown-profit" style="color:${p >= 0 ? 'var(--green)' : 'var(--red)'}">${p >= 0 ? '+' : '-'}${fmtMoney(p)}</div>
+    </div>`;
+  }).join('');
+
+  const sb = document.getElementById('sport-breakdown');
+  if (sb) {
+    const sportData = SPORTS.map(sp => {
+      const spb = bets.filter(b => b.sport === sp && ['Won','Lost'].includes(b.status));
+      const p = spb.filter(b => b.status === 'Won').reduce((s,b) => s + calcPayout(b.stake, b.odds), 0)
+               - spb.filter(b => b.status === 'Lost').reduce((s,b) => s + (parseFloat(b.stake)||0), 0);
+      return { sport: sp, count: spb.length, profit: p };
+    }).filter(s => s.count > 0).sort((a,b) => b.profit - a.profit);
+    sb.innerHTML = sportData.length ? sportData.map(s => `
+      <div class="breakdown-row">
+        <div class="breakdown-name">${s.sport}</div>
+        <div class="breakdown-count">${s.count} bets</div>
+        <div class="breakdown-profit" style="color:${s.profit >= 0 ? 'var(--green)' : 'var(--red)'}">${s.profit >= 0 ? '+' : '-'}${fmtMoney(s.profit)}</div>
+      </div>
+    `).join('') : '<div style="color:var(--muted);font-size:12px;padding:8px 0;">No settled bets yet.</div>';
+  }
+}
+
+// ─── BET ROWS ────────────────────────────────────────────
+function betRowHTML(bet) {
+  const payout = calcPayout(bet.stake, bet.odds);
+  const stake = parseFloat(bet.stake) || 0;
+  const legsHTML = bet.legs && bet.legs.length ? bet.legs.map((l,i) =>
+    `<div class="bet-leg">${i+1}. ${l.desc || '—'} <span>${fmtOdds(l.odds)}</span></div>`
+  ).join('') : '';
+  const notesHTML = bet.notes ? `<div class="bet-notes">${bet.notes}</div>` : '';
+  return `<div class="bet-row ${bet.status}" id="bet-${bet.id}">
+    <div class="bet-main">
+      <div class="bet-desc">
+        <strong>${bet.description || '—'}</strong>
+        <small>${bet.date || ''} · ${bet.sport || '—'} · ${bet.betType}</small>
+      </div>
+      <div class="bet-odds">
+        <div class="odds-val">${fmtOdds(bet.odds)}</div>
+        <small>$${stake.toFixed(2)}</small>
+      </div>
+      <div class="bet-payout">
+        <div class="win-val">+${fmtMoney(payout)}</div>
+        <span class="badge ${bet.status}">${bet.status}</span>
+      </div>
+      <div class="row-btns">
+        <button class="btn xs" onclick="toggleExpand('${bet.id}')">···</button>
+        <button class="btn xs" onclick="openEdit('${bet.id}')">Edit</button>
+      </div>
+    </div>
+    <div class="bet-expanded" id="exp-${bet.id}" style="display:none;">
+      ${legsHTML ? '<div class="bet-legs">' + legsHTML + '</div>' : ''}
+      ${notesHTML}
+      <div class="bet-actions">
+        ${['Won','Lost','Push','Void'].map(s => `
+          <button class="btn xs status-btn ${s} ${bet.status === s ? 'active-'+s : ''}"
+            onclick="quickStatus('${bet.id}','${s}')">${s}</button>
+        `).join('')}
+        <button class="btn xs danger" style="margin-left:auto;" onclick="deleteBet('${bet.id}')">Delete</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function emptyHTML() {
+  return `<div class="empty">
+    <div class="empty-icon">◈</div>
+    <p>No bets logged yet.</p>
+    <button class="btn primary" onclick="openForm()">Log Your First Bet</button>
+  </div>`;
+}
+
+function toggleExpand(id) {
+  const el = document.getElementById('exp-' + id);
+  if (el) el.style.display = el.style.display === 'none' ? '' : 'none';
+}
+
+async function quickStatus(id, status) {
+  bets = bets.map(b => b.id === id ? { ...b, status } : b);
+  render();
+  const bet = bets.find(b => b.id === id);
+  await pushBet(bet);
+  showToast('Status updated');
+}
+
+async function deleteBet(id) {
+  if (!confirm('Delete this bet?')) return;
+  bets = bets.filter(b => b.id !== id);
+  render();
+  await removeBetFromSheets(id);
+  showToast('Bet removed');
+}
+
+// ─── FORM ────────────────────────────────────────────────
+function openForm() {
+  editingId = null; currentLegs = [];
+  formState = { id: uid(), date: today(), sport: '', betType: 'Straight', description: '', odds: '', stake: '', status: 'Pending', notes: '', legs: [] };
+  document.getElementById('modal-title').textContent = 'New Bet';
+  document.getElementById('submit-btn').textContent = 'Add Bet';
+  renderForm();
+  document.getElementById('modal').style.display = '';
+}
+
+function openEdit(id) {
+  const bet = bets.find(b => b.id === id);
+  if (!bet) return;
+  editingId = id;
+  formState = { ...bet };
+  currentLegs = (bet.legs || []).map(l => ({ ...l }));
+  document.getElementById('modal-title').textContent = 'Edit Bet';
+  document.getElementById('submit-btn').textContent = 'Update Bet';
+  renderForm();
+  document.getElementById('modal').style.display = '';
+}
+
+function closeForm() { document.getElementById('modal').style.display = 'none'; editingId = null; }
+
+function renderForm() {
+  const isParlay = formState.betType === 'Parlay';
+  let parlayOddsDisplay = '';
+  if (isParlay && currentLegs.length > 0) {
+    let dec = 1, valid = true;
+    currentLegs.forEach(l => {
+      const o = parseFloat(l.odds);
+      if (isNaN(o)) { valid = false; return; }
+      dec *= o > 0 ? 1 + o/100 : 1 + 100/Math.abs(o);
+    });
+    if (valid && dec > 1) {
+      const am = dec >= 2 ? Math.round((dec-1)*100) : Math.round(-100/(dec-1));
+      parlayOddsDisplay = `<div class="parlay-odds-calc">Calculated: ${fmtOdds(am)}</div>`;
+    }
+  }
+
+  const legsHTML = isParlay ? `
+    <div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <label class="field-label" style="margin:0;">Parlay Legs</label>
+        <button class="btn xs" onclick="addLeg()">+ Add Leg</button>
+      </div>
+      <div id="legs-container">
+        ${currentLegs.map((l,i) => `
+          <div class="leg-row">
+            <input value="${l.desc||''}" placeholder="Leg ${i+1}" oninput="updateLeg(${i},'desc',this.value)" />
+            <input value="${l.odds||''}" placeholder="Odds" oninput="updateLeg(${i},'odds',this.value)" />
+            <button class="btn xs danger" onclick="removeLeg(${i})">✕</button>
+          </div>
+        `).join('')}
+      </div>
+      ${parlayOddsDisplay}
+    </div>` : '';
+
+  const stake = parseFloat(formState.stake)||0;
+  const odds = parseFloat(formState.odds)||0;
+  const payout = calcPayout(stake, odds);
+  const payoutHTML = (stake > 0 && odds !== 0) ? `
+    <div class="payout-preview">
+      <span>To win: <strong>+${fmtMoney(payout)}</strong></span>
+      <span>Return: <strong>${fmtMoney(stake + payout)}</strong></span>
+    </div>` : '';
+
+  document.getElementById('modal-form').innerHTML = `
+    <div class="form-grid">
+      <div><label class="field-label">Date</label><input type="date" value="${formState.date||today()}" oninput="updateForm('date',this.value)" /></div>
+      <div><label class="field-label">Sport</label>
+        <select onchange="updateForm('sport',this.value)">
+          <option value="">Select sport</option>
+          ${SPORTS.map(s => `<option ${formState.sport===s?'selected':''}>${s}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+    <div class="form-grid">
+      <div><label class="field-label">Bet Type</label>
+        <select onchange="updateForm('betType',this.value);renderForm()">
+          ${BET_TYPES.map(t => `<option ${formState.betType===t?'selected':''}>${t}</option>`).join('')}
+        </select>
+      </div>
+      <div><label class="field-label">Status</label>
+        <select onchange="updateForm('status',this.value)">
+          ${STATUSES.map(s => `<option ${formState.status===s?'selected':''}>${s}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+    <div><label class="field-label">Description / Pick</label>
+      <input value="${formState.description||''}" placeholder="e.g. Schwarber HR vs Flaherty" oninput="updateForm('description',this.value)" />
+    </div>
+    ${legsHTML}
+    <div class="form-grid">
+      <div><label class="field-label">${isParlay ? 'Total Odds (confirm)' : 'Odds (American)'}</label>
+        <input value="${formState.odds||''}" placeholder="${isParlay ? '+500' : '+150 or -110'}" oninput="updateForm('odds',this.value)" />
+      </div>
+      <div><label class="field-label">Stake ($)</label>
+        <input type="number" value="${formState.stake||''}" placeholder="0.00" oninput="updateForm('stake',this.value)" />
+      </div>
+    </div>
+    ${payoutHTML}
+    <div><label class="field-label">Notes / Edge Reasoning</label>
+      <textarea oninput="updateForm('notes',this.value)" placeholder="Matchup edge, line movement, splits...">${formState.notes||''}</textarea>
+    </div>
+  `;
+}
+
+function updateForm(field, val) {
+  formState[field] = val;
+  const stake = parseFloat(formState.stake)||0;
+  const odds = parseFloat(formState.odds)||0;
+  const payout = calcPayout(stake, odds);
+  const existing = document.querySelector('.payout-preview');
+  if (existing) {
+    if (stake > 0 && odds !== 0) {
+      existing.innerHTML = `<span>To win: <strong>+${fmtMoney(payout)}</strong></span><span>Return: <strong>${fmtMoney(stake + payout)}</strong></span>`;
+    }
+  } else if (stake > 0 && odds !== 0) { renderForm(); }
+}
+
+function addLeg() { currentLegs.push({ desc: '', odds: '' }); renderForm(); }
+function updateLeg(i, field, val) { currentLegs[i][field] = val; if (field === 'odds') renderForm(); }
+function removeLeg(i) { currentLegs.splice(i, 1); renderForm(); }
+
+async function submitForm() {
+  if (!formState.description || !formState.stake) {
+    showToast('Fill in description and stake', 'error'); return;
+  }
+  const bet = { ...formState, legs: currentLegs, id: editingId || formState.id };
+  if (editingId) {
+    bets = bets.map(b => b.id === editingId ? bet : b);
+    showToast('Updating...');
+  } else {
+    bets = [bet, ...bets];
+    showToast('Saving...');
+  }
+  closeForm();
+  render();
+  await pushBet(bet);
+  showToast(editingId ? 'Bet updated ✓' : 'Bet saved ✓');
+}
+
+// ─── UTILS ───────────────────────────────────────────────
+function showToast(msg, type = 'success') {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = 'toast ' + type;
+  t.style.display = '';
+  setTimeout(() => t.style.display = 'none', 2500);
+}
+function uid() { return Math.random().toString(36).slice(2) + Date.now().toString(36); }
+function today() { return new Date().toISOString().split('T')[0]; }
+</script>
+</body>
+</html>
